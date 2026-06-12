@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover, maximum-scale=1.0">
+    <title>风洞控制系统 · 空气动力学测试</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700;14..32,800;14..32,900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0a0f18;
+            --card: #111827;
+            --metal: #1e293b;
+            --accent: #3b82c4;
+            --accent2: #60a5fa;
+            --gold: #f59e0b;
+            --red: #ef4444;
+            --green: #10b981;
+            --cyan: #06b6d4;
+            --text: #e2e8f0;
+            --text2: #94a3b8;
+            --border: #1e293b;
+            --glow-blue: 0 0 20px rgba(59,130,246,0.5);
+            --glow-cyan: 0 0 18px rgba(6,182,212,0.5);
+            --glow-gold: 0 0 16px rgba(245,158,11,0.5);
+        }
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;}
+        body{
+            font-family:'Inter',sans-serif;
+            background:radial-gradient(ellipse at 50% 0%,#111d2e 0%,#070b12 55%,#030509 100%);
+            min-height:100vh;display:flex;align-items:center;justify-content:center;padding:8px;
+            overflow-x:hidden;
+        }
+        .phone{
+            max-width:430px;width:100%;background:var(--bg);border-radius:40px;
+            padding:12px 10px 18px;box-shadow:0 20px 60px rgba(0,0,0,0.8),inset 0 0 0 1px rgba(59,130,246,0.15);
+            border:2px solid #1e3a5f;color:var(--text);display:flex;flex-direction:column;gap:9px;
+            max-height:98vh;overflow-y:auto;position:relative;
+        }
+        .phone::before{
+            content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+            width:120px;height:1px;background:linear-gradient(90deg,transparent,#60a5fa,transparent);
+            opacity:0.7;
+        }
+        /* 状态栏 */
+        .status-bar{
+            display:flex;justify-content:space-between;align-items:center;
+            background:rgba(17,24,39,0.9);border-radius:24px;padding:7px 14px;
+            font-size:0.72rem;font-weight:600;border:1px solid #1e3a5f;gap:6px;
+        }
+        .bt-area{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+        .led{width:9px;height:9px;border-radius:50%;background:#4a5568;transition:0.3s;flex-shrink:0;}
+        .led.active{background:#10b981;box-shadow:0 0 10px #10b981,0 0 20px rgba(16,185,129,0.5);animation:pulse 1.6s infinite;}
+        @keyframes pulse{0%,100%{opacity:0.5;transform:scale(1);}50%{opacity:1;transform:scale(1.3);}}
+        .clock{font-family:monospace;font-weight:700;font-size:0.78rem;color:#94a3b8;flex-shrink:0;}
+        .btn{
+            background:#1e293b;border:none;padding:6px 11px;border-radius:16px;font-weight:600;font-size:0.62rem;
+            color:#cbd5e1;cursor:pointer;display:inline-flex;align-items:center;gap:4px;border:1px solid #334155;
+            transition:0.15s;white-space:nowrap;
+        }
+        .btn:active{transform:scale(0.94);background:#334155;}
+        .btn-accent{background:#1e40af;border-color:#3b82c4;color:#fff;font-weight:700;}
+        .btn-danger{background:#991b1b;border-color:#dc2626;color:#fff;}
+        .btn-gold{background:#92400e;border-color:#f59e0b;color:#fff;}
+        .btn-cyan{background:#0e7490;border-color:#06b6d4;color:#fff;}
+        .btn-xs{padding:4px 10px;font-size:0.58rem;border-radius:12px;}
+
+        /* 风洞可视化区 */
+        .wind-tunnel-stage{
+            background:linear-gradient(180deg,#0d1520 0%,#080e16 100%);
+            border-radius:20px;padding:8px 6px 6px;border:2px solid #1e3a5f;
+            position:relative;overflow:hidden;
+            box-shadow:inset 0 0 40px rgba(0,0,0,0.5);
+        }
+        .tunnel-svg-wrap{width:100%;position:relative;}
+        .tunnel-svg-wrap svg{width:100%;height:auto;display:block;}
+
+        /* 气流粒子 */
+        .airflow-particles{
+            position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2;
+        }
+        .particle{
+            position:absolute;width:3px;height:2px;background:#60a5fa;border-radius:50%;
+            opacity:0;box-shadow:0 0 6px #60a5fa,0 0 12px rgba(96,165,250,0.6);
+        }
+        .particle.active{
+            animation:flowRight 1.8s linear infinite;
+        }
+        .particle:nth-child(1){top:28%;left:5%;animation-delay:0s;}
+        .particle:nth-child(2){top:35%;left:10%;animation-delay:0.3s;}
+        .particle:nth-child(3){top:22%;left:15%;animation-delay:0.6s;}
+        .particle:nth-child(4){top:40%;left:20%;animation-delay:0.9s;}
+        .particle:nth-child(5){top:30%;left:25%;animation-delay:1.2s;}
+        .particle:nth-child(6){top:38%;left:30%;animation-delay:0.15s;}
+        .particle:nth-child(7){top:25%;left:35%;animation-delay:0.45s;}
+        .particle:nth-child(8){top:33%;left:40%;animation-delay:0.75s;}
+        @keyframes flowRight{
+            0%{transform:translateX(0);opacity:0;}
+            15%{opacity:0.9;}
+            70%{opacity:0.7;}
+            100%{transform:translateX(380px);opacity:0;}
+        }
+
+        /* 仪表盘区 */
+        .gauge-panel{
+            display:flex;gap:10px;align-items:stretch;
+        }
+        .gauge-card{
+            flex:1;background:var(--metal);border-radius:18px;padding:10px 8px;
+            text-align:center;border:1px solid #1e3a5f;position:relative;overflow:hidden;
+        }
+        .gauge-card .gauge-label{font-size:0.55rem;color:#64748b;text-transform:uppercase;letter-spacing:1px;}
+        .gauge-svg{width:100%;height:auto;max-width:140px;margin:0 auto;display:block;}
+        .gauge-value{font-size:1.4rem;font-weight:900;color:#fbbf24;line-height:1;}
+        .gauge-unit{font-size:0.55rem;color:#64748b;}
+
+        /* 旋钮面板 */
+        .knob-panel{
+            background:var(--metal);border-radius:18px;padding:12px 14px;
+            border:1px solid #1e3a5f;display:flex;align-items:center;gap:14px;
+        }
+        .knob-container{
+            position:relative;width:80px;height:80px;flex-shrink:0;
+        }
+        .knob-bg{
+            width:80px;height:80px;border-radius:50%;
+            background:conic-gradient(from 220deg,#1e293b 0deg,#1e293b 280deg,#3b82c4 280deg,#3b82c4 360deg);
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 4px 16px rgba(0,0,0,0.5),inset 0 2px 4px rgba(255,255,255,0.05);
+            border:3px solid #334155;position:relative;
+        }
+        .knob-dot{
+            position:absolute;width:6px;height:6px;background:#fbbf24;border-radius:50%;
+            top:8px;left:50%;transform:translateX(-50%);
+            box-shadow:0 0 8px #fbbf24;
+        }
+        .knob-value{
+            font-size:1.6rem;font-weight:900;color:#fbbf24;z-index:1;
+            font-family:monospace;
+        }
+        .knob-info{flex:1;}
+        .knob-label{font-size:0.65rem;color:#94a3b8;font-weight:600;}
+        .knob-speed{font-size:1.6rem;font-weight:900;color:#3b82c4;}
+
+        /* 控制网格 */
+        .ctrl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;}
+        .ctrl-tile{
+            background:var(--metal);border:1px solid #1e3a5f;border-radius:16px;
+            padding:10px 4px;text-align:center;cursor:pointer;transition:0.15s;
+            display:flex;flex-direction:column;align-items:center;gap:4px;
+        }
+        .ctrl-tile:active{transform:scale(0.94);border-color:#3b82c4;box-shadow:var(--glow-blue);}
+        .ctrl-tile .tile-icon{font-size:1.3rem;}
+        .ctrl-tile .tile-label{font-size:0.55rem;color:#94a3b8;font-weight:600;}
+        .ctrl-tile.active-tile{border-color:#10b981;box-shadow:0 0 12px rgba(16,185,129,0.4);}
+        .ctrl-tile.warn-tile{border-color:#f59e0b;box-shadow:0 0 12px rgba(245,158,11,0.4);}
+
+        /* 状态指示灯 */
+        .indicator-row{
+            display:flex;gap:8px;justify-content:center;flex-wrap:wrap;
+        }
+        .indicator{
+            display:flex;align-items:center;gap:5px;font-size:0.58rem;color:#94a3b8;
+            background:#111827;padding:4px 10px;border-radius:12px;border:1px solid #1e293b;
+        }
+        .ind-dot{width:7px;height:7px;border-radius:50%;background:#334155;flex-shrink:0;}
+        .ind-dot.on{background:#10b981;box-shadow:0 0 8px #10b981;}
+        .ind-dot.warn{background:#f59e0b;box-shadow:0 0 8px #f59e0b;}
+
+        /* 日志 */
+        .log-box{
+            background:#080c14;border-radius:12px;padding:6px 9px;height:50px;overflow-y:auto;
+            font-family:monospace;font-size:0.5rem;color:#4a5568;border:1px solid #1a2030;
+        }
+        .log-entry{border-bottom:1px solid #111827;padding:1px 0;}
+        .log-entry.tx{color:#fbbf24;}.log-entry.rx{color:#10b981;}
+
+        .config-panel{
+            display:none;background:#111827;border-radius:14px;padding:8px;flex-direction:column;gap:5px;
+            border:1px solid #1e3a5f;
+        }
+        .config-panel input{
+            background:#080c14;border:1px solid #1e3a5f;color:#e2e8f0;padding:4px 8px;
+            border-radius:10px;font-family:monospace;font-size:0.55rem;flex:1;outline:none;
+        }
+        .row{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+        .section-label{
+            font-weight:700;font-size:0.65rem;color:#60a5fa;letter-spacing:0.5px;
+            display:flex;align-items:center;gap:5px;text-transform:uppercase;
+        }
+        input[type=range]{-webkit-appearance:none;width:100%;height:6px;background:#1e293b;border-radius:4px;outline:none;accent-color:#3b82c4;}
+        input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;background:#3b82c4;border-radius:50%;cursor:pointer;box-shadow:0 0 10px rgba(59,130,246,0.6);}
+    </style>
+</head>
+<body>
+<div class="phone">
+    <!-- 状态栏 -->
+    <div class="status-bar">
+        <div class="bt-area">
+            <div class="led" id="bleLed"></div>
+            <span id="connStatus">未连接</span>
+            <button class="btn btn-xs" id="configToggleBtn"><i class="fas fa-cog"></i></button>
+        </div>
+        <div class="clock" id="liveClock">--:--:--</div>
+        <button class="btn btn-xs btn-accent" id="simulateBtn"><i class="fas fa-flask"></i> 模拟</button>
+    </div>
+
+    <!-- 蓝牙配置 -->
+    <div class="config-panel" id="configPanel">
+        <div class="row">
+            <input id="serviceUuid" value="0000fff0-0000-1000-8000-00805f9b34fb" placeholder="服务UUID">
+            <input id="notifyUuid" value="0000fff1-0000-1000-8000-00805f9b34fb" placeholder="通知UUID">
+            <input id="writeUuid" value="0000fff1-0000-1000-8000-00805f9b34fb" placeholder="写入UUID">
+        </div>
+        <div class="row">
+            <button class="btn btn-xs" id="scanBtn"><i class="fas fa-search"></i> 扫描</button>
+            <button class="btn btn-xs" id="connectBtn" disabled>连接</button>
+            <button class="btn btn-xs btn-danger" id="disconnectBtn" disabled>断开</button>
+        </div>
+    </div>
+
+    <!-- 风洞可视化 -->
+    <div class="wind-tunnel-stage" id="windTunnelStage">
+        <div class="tunnel-svg-wrap">
+            <svg id="tunnelSvg" viewBox="0 0 400 170" xmlns="http://www.w3.org/2000/svg">
+                <!-- 收缩段 -->
+                <polygon points="5,40 85,25 85,145 5,130" fill="#0f1923" stroke="#1e3a5f" stroke-width="2"/>
+                <polygon points="5,40 85,25 85,55 5,70" fill="none" stroke="#2a4a6a" stroke-width="0.5" opacity="0.5"/>
+                <!-- 试验段 -->
+                <rect x="85" y="22" width="180" height="126" rx="0" fill="#0d1520" stroke="#3b82c4" stroke-width="2.5"/>
+                <rect x="85" y="22" width="180" height="126" rx="0" fill="none" stroke="#60a5fa" stroke-width="0.5" opacity="0.4"/>
+                <!-- 试验段顶部网格线 -->
+                <line x1="95" y1="22" x2="95" y2="148" stroke="#1a3050" stroke-width="0.5" stroke-dasharray="2,6"/>
+                <line x1="130" y1="22" x2="130" y2="148" stroke="#1a3050" stroke-width="0.5" stroke-dasharray="2,6"/>
+                <line x1="165" y1="22" x2="165" y2="148" stroke="#1a3050" stroke-width="0.5" stroke-dasharray="2,6"/>
+                <line x1="200" y1="22" x2="200" y2="148" stroke="#1a3050" stroke-width="0.5" stroke-dasharray="2,6"/>
+                <line x1="235" y1="22" x2="235" y2="148" stroke="#1a3050" stroke-width="0.5" stroke-dasharray="2,6"/>
+                <!-- 扩散段 -->
+                <polygon points="265,22 395,40 395,130 265,148" fill="#0f1923" stroke="#1e3a5f" stroke-width="2"/>
+                <!-- 风扇 -->
+                <g id="fanGroup" transform="translate(370,85)">
+                    <circle cx="0" cy="0" r="18" fill="none" stroke="#334155" stroke-width="3"/>
+                    <circle cx="0" cy="0" r="14" fill="none" stroke="#475569" stroke-width="1.5"/>
+                    <g id="fanBlades">
+                        <rect x="-3" y="-20" width="6" height="14" rx="3" fill="#5a6a7e" opacity="0.8"/>
+                        <rect x="-3" y="6" width="6" height="14" rx="3" fill="#5a6a7e" opacity="0.8"/>
+                        <rect x="-20" y="-3" width="14" height="6" rx="3" fill="#5a6a7e" opacity="0.8"/>
+                        <rect x="6" y="-3" width="14" height="6" rx="3" fill="#5a6a7e" opacity="0.8"/>
+                    </g>
+                    <circle cx="0" cy="0" r="5" fill="#3b82c4"/>
+                </g>
+                <!-- 车模 -->
+                <g id="carModel" transform="translate(155,50)">
+                    <rect x="-18" y="-8" width="36" height="16" rx="5" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <rect x="-14" y="-12" width="12" height="6" rx="3" fill="#c0392b" stroke="#a93226" stroke-width="1"/>
+                    <rect x="2" y="-12" width="12" height="6" rx="3" fill="#c0392b" stroke="#a93226" stroke-width="1"/>
+                    <circle cx="-10" cy="10" r="5" fill="#1a1a1a" stroke="#333" stroke-width="1.5"/>
+                    <circle cx="10" cy="10" r="5" fill="#1a1a1a" stroke="#333" stroke-width="1.5"/>
+                    <circle cx="-10" cy="10" r="2" fill="#555"/>
+                    <circle cx="10" cy="10" r="2" fill="#555"/>
+                    <rect x="-6" y="3" width="12" height="5" rx="2" fill="#a0d8f0" opacity="0.7"/>
+                </g>
+                <!-- 舱门(试验段上方) -->
+                <g id="hatchGroup" transform="translate(155,22)">
+                    <rect x="-22" y="-18" width="44" height="16" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1.5" id="hatchDoor"/>
+                    <line x1="-22" y1="-10" x2="22" y2="-10" stroke="#334155" stroke-width="1"/>
+                    <text x="0" y="-4" fill="#64748b" font-size="7" text-anchor="middle" font-weight="700">舱门</text>
+                </g>
+                <!-- 标签 -->
+                <text x="130" y="162" fill="#3b82c4" font-size="8" text-anchor="middle" font-weight="700">试验段</text>
+                <text x="40" y="160" fill="#475569" font-size="6" text-anchor="middle">收缩段</text>
+                <text x="330" y="160" fill="#475569" font-size="6" text-anchor="middle">扩散段</text>
+            </svg>
+        </div>
+        <!-- 气流粒子 -->
+        <div class="airflow-particles" id="particleContainer">
+            <div class="particle"></div><div class="particle"></div><div class="particle"></div>
+            <div class="particle"></div><div class="particle"></div><div class="particle"></div>
+            <div class="particle"></div><div class="particle"></div>
+        </div>
+    </div>
+
+    <!-- 仪表盘 -->
+    <div class="gauge-panel">
+        <div class="gauge-card">
+            <div class="gauge-label">风速 km/h</div>
+            <svg class="gauge-svg" id="speedGauge" viewBox="0 0 150 100">
+                <path d="M20 88 A55 55 0 0 1 130 88" fill="none" stroke="#1e293b" stroke-width="12"/>
+                <path d="M20 88 A55 55 0 0 1 130 88" fill="none" stroke="url(#gaugeGrad)" stroke-width="10" stroke-dasharray="0 200" id="gaugeArc"/>
+                <defs><linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#3b82c4"/><stop offset="50%" stop-color="#06b6d4"/><stop offset="100%" stop-color="#f59e0b"/></linearGradient></defs>
+                <line x1="75" y1="85" x2="75" y2="30" stroke="#fbbf24" stroke-width="2.5" id="gaugeNeedle" transform="rotate(-60,75,85)"/>
+                <circle cx="75" cy="85" r="6" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
+                <circle cx="75" cy="85" r="3" fill="#fbbf24"/>
+                <text x="28" y="95" fill="#64748b" font-size="9">0</text>
+                <text x="110" y="95" fill="#64748b" font-size="9">200</text>
+            </svg>
+            <div class="gauge-value" id="speedValue">0</div>
+            <div class="gauge-unit">km/h</div>
+        </div>
+        <div class="gauge-card">
+            <div class="gauge-label">风扇转速</div>
+            <svg class="gauge-svg" viewBox="0 0 150 100">
+                <path d="M20 88 A55 55 0 0 1 130 88" fill="none" stroke="#1e293b" stroke-width="12"/>
+                <path d="M20 88 A55 55 0 0 1 130 88" fill="none" stroke="#10b981" stroke-width="10" stroke-dasharray="0 200" id="fanGaugeArc"/>
+                <line x1="75" y1="85" x2="75" y2="30" stroke="#10b981" stroke-width="2.5" id="fanNeedle" transform="rotate(-60,75,85)"/>
+                <circle cx="75" cy="85" r="6" fill="#1e293b" stroke="#10b981" stroke-width="2"/>
+                <circle cx="75" cy="85" r="3" fill="#10b981"/>
+                <text x="28" y="95" fill="#64748b" font-size="9">0</text>
+                <text x="110" y="95" fill="#64748b" font-size="9">100</text>
+            </svg>
+            <div class="gauge-value" id="fanSpeedValue">0</div>
+            <div class="gauge-unit">%</div>
+        </div>
+    </div>
+
+    <!-- 旋钮调速 -->
+    <div class="knob-panel">
+        <div class="knob-container">
+            <div class="knob-bg" id="knobBg">
+                <div class="knob-dot" id="knobDot"></div>
+                <span class="knob-value" id="knobDisplay">0</span>
+            </div>
+        </div>
+        <div class="knob-info">
+            <div class="knob-label">🎛️ 风扇调速旋钮</div>
+            <div class="knob-speed">目标: <span id="targetSpeed">0</span>%</div>
+            <input type="range" id="speedSlider" min="0" max="100" value="0" style="margin-top:4px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.5rem;color:#475569;">
+                <span>0%</span><span>50%</span><span>100%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 状态指示 -->
+    <div class="indicator-row">
+        <div class="indicator"><div class="ind-dot" id="sysDot"></div>系统</div>
+        <div class="indicator"><div class="ind-dot" id="lightDot"></div>灯光</div>
+        <div class="indicator"><div class="ind-dot" id="hatchDot"></div>舱门</div>
+        <div class="indicator"><div class="ind-dot" id="flowDot"></div>气流</div>
+    </div>
+
+    <!-- 控制按钮 -->
+    <div class="section-label"><i class="fas fa-sliders-h"></i> 指令控制</div>
+    <div class="ctrl-grid">
+        <div class="ctrl-tile" data-cmd="A"><span class="tile-icon">▶</span><span class="tile-label">A 系统启动</span></div>
+        <div class="ctrl-tile" data-cmd="B"><span class="tile-icon">⏹</span><span class="tile-label">B 系统停止</span></div>
+        <div class="ctrl-tile" data-cmd="C"><span class="tile-icon">💡</span><span class="tile-label">C 灯光开关</span></div>
+        <div class="ctrl-tile" data-cmd="D"><span class="tile-icon">🔓</span><span class="tile-label">D 开舱门</span></div>
+        <div class="ctrl-tile" data-cmd="E"><span class="tile-icon">🔒</span><span class="tile-label">E 关舱门</span></div>
+        <div class="ctrl-tile" data-cmd="F"><span class="tile-icon">⬆</span><span class="tile-label">F 风速+</span></div>
+        <div class="ctrl-tile" data-cmd="G"><span class="tile-icon">⬇</span><span class="tile-label">G 风速-</span></div>
+    </div>
+
+    <!-- 日志 -->
+    <div class="log-box" id="sysLog">🌬️ 风洞控制系统就绪 · 等待蓝牙连接</div>
+</div>
+
+<script>
+(function(){
+    // DOM
+    const bleLed=document.getElementById('bleLed');
+    const connStatus=document.getElementById('connStatus');
+    const configToggleBtn=document.getElementById('configToggleBtn');
+    const configPanel=document.getElementById('configPanel');
+    const scanBtn=document.getElementById('scanBtn');
+    const connectBtn=document.getElementById('connectBtn');
+    const disconnectBtn=document.getElementById('disconnectBtn');
+    const simulateBtn=document.getElementById('simulateBtn');
+    const serviceUuidInput=document.getElementById('serviceUuid');
+    const notifyUuidInput=document.getElementById('notifyUuid');
+    const writeUuidInput=document.getElementById('writeUuid');
+    const sysLog=document.getElementById('sysLog');
+    const clockSpan=document.getElementById('liveClock');
+    const speedValue=document.getElementById('speedValue');
+    const fanSpeedValue=document.getElementById('fanSpeedValue');
+    const speedSlider=document.getElementById('speedSlider');
+    const targetSpeed=document.getElementById('targetSpeed');
+    const knobDisplay=document.getElementById('knobDisplay');
+    const gaugeNeedle=document.getElementById('gaugeNeedle');
+    const fanNeedle=document.getElementById('fanNeedle');
+    const gaugeArc=document.getElementById('gaugeArc');
+    const fanGaugeArc=document.getElementById('fanGaugeArc');
+    const fanBlades=document.getElementById('fanBlades');
+    const hatchGroup=document.getElementById('hatchGroup');
+    const hatchDoor=document.getElementById('hatchDoor');
+    const carModel=document.getElementById('carModel');
+    const particleContainer=document.getElementById('particleContainer');
+    const sysDot=document.getElementById('sysDot');
+    const lightDot=document.getElementById('lightDot');
+    const hatchDot=document.getElementById('hatchDot');
+    const flowDot=document.getElementById('flowDot');
+
+    // 蓝牙
+    let bluetoothDevice=null,gattServer=null,notifyChar=null,writeChar=null,isConnected=false;
+    // 状态
+    let currentSpeed=0,fanSpeedPercent=0,lightOn=false,systemRunning=false,hatchOpen=false,targetFanSpeed=0;
+
+    function addLog(msg,type='system'){
+        const div=document.createElement('div');div.className='log-entry '+type;
+        div.textContent=`[${new Date().toLocaleTimeString()}] ${msg}`;
+        sysLog.appendChild(div);sysLog.scrollTop=sysLog.scrollHeight;
+        if(sysLog.children.length>30)sysLog.removeChild(sysLog.children[0]);
+    }
+    function updateClock(){clockSpan.textContent=new Date().toLocaleTimeString('zh-CN',{hour12:false});}
+    setInterval(updateClock,1000);updateClock();
+
+    function updateConnectionUI(connected){
+        isConnected=connected;
+        bleLed.classList.toggle('active',connected);
+        connStatus.textContent=connected?'已连接':'未连接';
+        connectBtn.disabled=connected||!bluetoothDevice;
+        disconnectBtn.disabled=!connected;
+        scanBtn.disabled=connected;
+    }
+
+    async function sendCommand(cmd,desc){
+        if(!isConnected||!writeChar){addLog('⚠️ 未连接','tx');return;}
+        try{await writeChar.writeValue(new TextEncoder().encode(cmd));addLog(`📤 ${cmd} (${desc})`,'tx');}
+        catch(e){addLog(`发送失败:${e.message}`,'tx');}
+    }
+
+    // 更新所有UI
+    function updateAllUI(){
+        // 仪表盘
+        let angle=-60+(currentSpeed/200)*120;
+        gaugeNeedle.setAttribute('transform',`rotate(${angle},75,85)`);
+        let arcLen=(currentSpeed/200)*172;
+        gaugeArc.setAttribute('stroke-dasharray',`${arcLen} 200`);
+        speedValue.textContent=Math.round(currentSpeed);
+
+        // 风扇表
+        let fanAngle=-60+(fanSpeedPercent/100)*120;
+        fanNeedle.setAttribute('transform',`rotate(${fanAngle},75,85)`);
+        let fanArcLen=(fanSpeedPercent/100)*172;
+        fanGaugeArc.setAttribute('stroke-dasharray',`${fanArcLen} 200`);
+        fanSpeedValue.textContent=Math.round(fanSpeedPercent);
+
+        // 旋钮
+        speedSlider.value=targetFanSpeed;
+        targetSpeed.textContent=targetFanSpeed;
+        knobDisplay.textContent=targetFanSpeed;
+
+        // 风扇叶片旋转速度
+        let spinDuration=fanSpeedPercent>0?Math.max(0.15,2-(fanSpeedPercent/100)*1.8):100;
+        fanBlades.style.animation=fanSpeedPercent>0?`spin ${spinDuration}s linear infinite`:'none';
+
+        // 粒子
+        let particles=particleContainer.querySelectorAll('.particle');
+        particles.forEach(p=>{
+            if(systemRunning&&fanSpeedPercent>5){
+                p.classList.add('active');
+                p.style.animationDuration=(2.2-(fanSpeedPercent/100)*1.8)+'s';
+            }else{p.classList.remove('active');}
+        });
+
+        // 舱门
+        if(hatchOpen){
+            hatchGroup.setAttribute('transform','translate(155,2)');
+            hatchDoor.setAttribute('fill','#3a1a1a');
+            hatchDoor.setAttribute('stroke','#ef4444');
+            carModel.setAttribute('transform','translate(155,30)');
+        }else{
+            hatchGroup.setAttribute('transform','translate(155,22)');
+            hatchDoor.setAttribute('fill','#1e293b');
+            hatchDoor.setAttribute('stroke','#475569');
+            carModel.setAttribute('transform','translate(155,50)');
+        }
+
+        // 指示灯
+        sysDot.classList.toggle('on',systemRunning);
+        lightDot.classList.toggle('on',lightOn);
+        hatchDot.classList.toggle('warn',hatchOpen);
+        flowDot.classList.toggle('on',systemRunning&&fanSpeedPercent>5);
+    }
+
+    // 处理本地状态
+    function processCmd(cmd){
+        switch(cmd){
+            case 'A':systemRunning=true;addLog('▶ 系统启动');break;
+            case 'B':systemRunning=false;currentSpeed=0;fanSpeedPercent=0;targetFanSpeed=0;addLog('⏹ 系统停止');break;
+            case 'C':lightOn=!lightOn;addLog(lightOn?'💡 灯光开启':'💡 灯光关闭');break;
+            case 'D':hatchOpen=true;addLog('🔓 舱门打开');break;
+            case 'E':hatchOpen=false;addLog('🔒 舱门关闭');break;
+            case 'F':targetFanSpeed=Math.min(100,targetFanSpeed+10);fanSpeedPercent=targetFanSpeed;addLog('⬆ 风速+');break;
+            case 'G':targetFanSpeed=Math.max(0,targetFanSpeed-10);fanSpeedPercent=targetFanSpeed;addLog('⬇ 风速-');break;
+        }
+        if(systemRunning&&fanSpeedPercent>0)currentSpeed=Math.round(fanSpeedPercent*2);
+        else if(!systemRunning)currentSpeed=0;
+        speedSlider.value=targetFanSpeed;
+        updateAllUI();
+    }
+
+    // 按钮事件
+    document.querySelectorAll('[data-cmd]').forEach(btn=>{
+        btn.addEventListener('click',()=>{
+            const cmd=btn.dataset.cmd;
+            processCmd(cmd);
+            sendCommand(cmd,btn.textContent.trim().replace(/^[A-G]\s*/,''));
+        });
+    });
+
+    // 旋钮滑块
+    speedSlider.addEventListener('input',()=>{
+        targetFanSpeed=parseInt(speedSlider.value);
+        fanSpeedPercent=targetFanSpeed;
+        if(systemRunning&&fanSpeedPercent>0)currentSpeed=Math.round(fanSpeedPercent*2);
+        else if(!systemRunning)currentSpeed=0;
+        updateAllUI();
+        // 下发当前速度对应的指令（F或G）
+        sendCommand('F',`风速调至${targetFanSpeed}%`);
+    });
+
+    // 解析上传 #风速值#灯光状态#舱门状态#系统状态#
+    function parseSensorData(raw){
+        const clean=raw.replace(/[\r\n\s]/g,'');
+        const match=clean.match(/#(\d+)#([01])#([01])#([01])#/);
+        if(match){
+            const spd=parseInt(match[1]);const light=parseInt(match[2]);
+            const hatch=parseInt(match[3]);const sys=parseInt(match[4]);
+            if(!isNaN(spd)){currentSpeed=spd;fanSpeedPercent=Math.round(spd/2);targetFanSpeed=fanSpeedPercent;speedSlider.value=fanSpeedPercent;}
+            lightOn=light===1;hatchOpen=hatch===1;systemRunning=sys===1;
+            updateAllUI();
+            addLog(`📥 风速:${spd} 灯光:${light} 舱门:${hatch} 系统:${sys}`,'rx');
+            return;
+        }
+        addLog(`⚠️ 无法解析:"${raw}"`,'system');
+    }
+
+    function onNotification(event){
+        const val=event.target.value;if(!val)return;
+        parseSensorData(new TextDecoder('utf-8').decode(val));
+    }
+
+    // 蓝牙连接
+    async function scan(){
+        if(!navigator.bluetooth){alert('需要Web Bluetooth');return;}
+        const svc=serviceUuidInput.value.trim();if(!svc)return alert('输入UUID');
+        try{const d=await navigator.bluetooth.requestDevice({filters:[{services:[svc]}],optionalServices:[svc]});
+            bluetoothDevice=d;connectBtn.disabled=false;addLog(`已选择:${d.name||d.id}`,'system');}
+        catch(e){if(!e.message.includes('cancelled'))addLog(`扫描错误:${e.message}`);}
+    }
+    async function connect(){
+        if(!bluetoothDevice)return;
+        const svc=serviceUuidInput.value.trim(),ntf=notifyUuidInput.value.trim(),wrt=writeUuidInput.value.trim();
+        try{gattServer=await bluetoothDevice.gatt.connect();const service=await gattServer.getPrimaryService(svc);
+            notifyChar=await service.getCharacteristic(ntf);await notifyChar.startNotifications();
+            notifyChar.addEventListener('characteristicvaluechanged',onNotification);
+            if(wrt){try{writeChar=await service.getCharacteristic(wrt);}catch(e){}}
+            updateConnectionUI(true);bluetoothDevice.addEventListener('gattserverdisconnected',onDisconnect);
+            addLog('✅ 蓝牙已连接','system');}
+        catch(e){addLog(`连接失败:${e.message}`);updateConnectionUI(false);}
+    }
+    function onDisconnect(){
+        addLog('🔌 断开');if(notifyChar)notifyChar.removeEventListener('characteristicvaluechanged',onNotification);
+        notifyChar=null;writeChar=null;updateConnectionUI(false);
+    }
+    function disconnect(){if(bluetoothDevice?.gatt.connected)bluetoothDevice.gatt.disconnect();else onDisconnect();}
+
+    // 模拟
+    simulateBtn.addEventListener('click',()=>{
+        systemRunning=true;targetFanSpeed=Math.round(Math.random()*60+20);fanSpeedPercent=targetFanSpeed;
+        currentSpeed=Math.round(fanSpeedPercent*2);lightOn=Math.random()<0.6;hatchOpen=false;
+        speedSlider.value=targetFanSpeed;updateAllUI();
+        const raw=`#${currentSpeed}#${lightOn?1:0}#${hatchOpen?1:0}#${systemRunning?1:0}#`;
+        parseSensorData(raw);addLog('🧪 模拟数据已注入','system');
+    });
+
+    configToggleBtn.addEventListener('click',()=>configPanel.style.display=configPanel.style.display==='flex'?'none':'flex');
+    scanBtn.addEventListener('click',scan);connectBtn.addEventListener('click',connect);disconnectBtn.addEventListener('click',disconnect);
+
+    // 初始化
+    function init(){
+        updateConnectionUI(false);updateAllUI();
+        // 风扇CSS动画
+        const style=document.createElement('style');
+        style.textContent=`@keyframes spin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}`;
+        document.head.appendChild(style);
+        fanBlades.style.transformOrigin='0px 0px';
+        addLog('🌬️ 风洞控制系统启动完成');
+    }
+    init();
+})();
+</script>
+</body>
+</html>
